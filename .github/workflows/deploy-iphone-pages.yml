@@ -1,0 +1,54 @@
+name: Deploy RailGen iPhone Offline App (GitHub Pages)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip RailGen iPhone PWA package
+        run: |
+          if [ ! -f "railgen-iphone-pwa.zip" ]; then
+            echo "ERROR: railgen-iphone-pwa.zip not found in repo root."
+            exit 1
+          fi
+          rm -rf dist
+          unzip -q -o railgen-iphone-pwa.zip -d tmp-pwa
+          mv tmp-pwa/railgen-iphone-pwa dist
+
+      - name: Bundle Offline Vendor Libraries (100% Airplane Mode Ready)
+        run: |
+          mkdir -p dist/vendor
+          curl -fsSL "https://cdn.tailwindcss.com/3.4.17" -o dist/vendor/tailwind.min.js
+          curl -fsSL "https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" -o dist/vendor/lucide.min.js
+          curl -fsSL "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" -o dist/vendor/leaflet.css
+          curl -fsSL "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" -o dist/vendor/leaflet.js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
